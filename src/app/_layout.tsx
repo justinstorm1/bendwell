@@ -1,18 +1,183 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { openRemindersOnTap, reminderSignature, setUpNotifications, syncReminders } from "@/lib/reminders";
+import { AnimatedSplash } from "@/components/animated-splash";
+import { ConfettiHost } from "@/components/confetti";
+import { DEFAULT_PRIMARY_COLOR, getHabits, getSettings, useHabits, useSettings } from "@/lib/store";
+import { prepareSounds } from "@/lib/sounds";
+import { syncHealth } from "@/lib/health";
+import { intentCatalogSignature, publishIntentCatalog, useSiriRequests } from "@/lib/intents";
+import { listenForWidgetTaps, refreshWidgets, todayWidgetProps } from "@/lib/widgets";
+import { useToday } from "@/hooks/use-today";
+import { applyPrimaryColor } from "@/lib/theme";
+import { DarkTheme, DefaultTheme, Stack, type Theme, ThemeProvider } from "expo-router";
+import { NavigationBar } from "expo-navigation-bar";
+import { useCallback, useEffect, useState } from "react";
+import { AppState, Platform, useColorScheme } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
+import { useColors } from "@/hooks/use-colors";
+import "../../global.css";
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+// Paint the saved primary color before the first screen draws.
+const { primaryColor } = getSettings();
+if (primaryColor !== DEFAULT_PRIMARY_COLOR) applyPrimaryColor(primaryColor);
+prepareSounds();
+setUpNotifications();
 
-SplashScreen.preventAutoHideAsync();
+/** Reschedules notifications whenever a habit's reminders, name or goal change. */
+function useReminderSync() {
+  const signature = reminderSignature(useHabits());
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  useEffect(() => {
+    syncReminders(getHabits()).catch(() => undefined);
+  }, [signature]);
+}
+
+/**
+ * Keeps the Home Screen widget and the Live Activity current: whenever what
+ * they show changes, when the app comes back to the front (taps made in the
+ * widget meanwhile are applied first), and when the widget is tapped.
+ */
+function useWidgetSync() {
+  const habits = useHabits();
+  const { liveActivity } = useSettings();
+  const today = useToday();
+  const signature = JSON.stringify([todayWidgetProps(habits, today), liveActivity]);
+
+  useEffect(() => {
+    refreshWidgets();
+  }, [signature]);
+
+  useEffect(() => {
+    const unsubscribe = listenForWidgetTaps();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshWidgets();
+    });
+    return () => {
+      unsubscribe();
+      subscription.remove();
+    };
+  }, []);
+}
+
+/**
+ * Fills in habits linked to Apple Health or Health Connect: on launch, when a
+ * habit is linked or changes what it reads, and each time the app comes back.
+ */
+function useHealthSync() {
+  const linked = useHabits()
+    .filter((habit) => habit.kind === "build" && habit.health && !habit.graduatedAt)
+    .map((habit) => `${habit.id}:${habit.health}`)
+    .join(",");
+
+  useEffect(() => {
+    if (linked) syncHealth();
+  }, [linked]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") syncHealth();
+    });
+    return () => subscription.remove();
+  }, []);
+}
+
+/** Keeps Siri's list of habits, and what's done today, up to date (iOS). */
+function useSiriCatalog() {
+  const signature = intentCatalogSignature(useHabits(), useToday());
+
+  useEffect(() => {
+    publishIntentCatalog();
+  }, [signature]);
+}
+
+/**
+ * Carries out Siri requests. It mounts once the app is past the walkthrough,
+ * so requests made before then wait in the queue until the screens they open exist.
+ */
+function SiriRequests() {
+  useSiriRequests();
+  return null;
+}
+
+/**
+ * The navigation theme, from the app's own light and dark tokens. Android's
+ * native headers and screen backgrounds draw with it; without one they stay
+ * on the light default whatever the system scheme.
+ */
+function useNavigationTheme(): Theme {
+  const dark = useColorScheme() === "dark";
+  const colors = useColors();
+  const base = dark ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.background,
+      text: colors.foreground,
+      border: colors.border,
+      notification: colors.destructive,
+    },
+  };
+}
+
+export default function RootLayout() {
+  useReminderSync();
+  useWidgetSync();
+  useSiriCatalog();
+  useHealthSync();
+  useEffect(openRemindersOnTap, []);
+  const theme = useNavigationTheme();
+  const { onboarded } = useSettings();
+  const [splash, setSplash] = useState(true);
+  const hideSplash = useCallback(() => setSplash(false), []);
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
-  );
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={theme}>
+        <KeyboardProvider>
+          {/* Android only: keeps the system navigation bar hidden. Swipe up from the bottom edge to show it briefly. */}
+          <NavigationBar hidden />
+          <Stack>
+            {/* First launch shows only the walkthrough; finishing it swaps in the app. */}
+            <Stack.Protected guard={!onboarded}>
+              <Stack.Screen name="onboarding" options={{ headerShown: false, animation: "fade" }} />
+            </Stack.Protected>
+            <Stack.Protected guard={onboarded}>
+              <Stack.Screen
+                name="(tabs)"
+                options={{
+                  headerShown: false,
+                  animation: "fade",
+                }}
+              />
+              <Stack.Screen name="habit/[id]" />
+              <Stack.Screen
+                name="habit-form"
+                options={
+                  Platform.OS === "android"
+                    ? // beUI's bottom sheet draws the form over the screen below.
+                      { presentation: "transparentModal", animation: "none", headerShown: false }
+                    : { presentation: "modal" }
+                }
+              />
+              <Stack.Screen name="urge/[id]" options={{ presentation: "fullScreenModal", headerShown: false }} />
+              <Stack.Screen name="review" options={{ presentation: "modal" }} />
+              <Stack.Screen name="reorder" options={{ presentation: "modal" }} />
+              <Stack.Screen name="year" options={{ headerBackButtonDisplayMode: "minimal" }} />
+              <Stack.Screen name="mastered" options={{ presentation: "modal" }} />
+              <Stack.Screen name="automations" options={{ presentation: "modal" }} />
+              <Stack.Screen name="graduate/[id]" options={{ presentation: "fullScreenModal", headerShown: false }} />
+              {/* Opened from an NFC tag or a link: logs, then swaps itself for the habit. */}
+              <Stack.Screen name="log/[id]" options={{ headerShown: false, animation: "none" }} />
+            </Stack.Protected>
+          </Stack>
+          {onboarded && <SiriRequests />}
+          <ConfettiHost />
+          {splash && <AnimatedSplash onDone={hideSplash} />}
+        </KeyboardProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  )
 }

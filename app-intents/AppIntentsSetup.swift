@@ -1,0 +1,20 @@
+internal import ExpoAppIntents
+internal import ExpoModulesCore
+
+/// Registered Expo inline module that wires app-target App Intents code to expo-app-intents.
+/// Do not change the name of this class.
+final class AppIntentsSetup: Module {
+  public func definition() -> ExpoModulesCore.ModuleDefinition {
+    Name("AppIntentsSetup")
+
+    OnCreate {
+      // Lets Siri learn new habit names as the app publishes them.
+      Task {
+        await AppIntentDispatcher.shared.setShortcutsRefreshHandler {
+          HabitShortcuts.updateAppShortcutParameters()
+        }
+        HabitShortcuts.updateAppShortcutParameters()
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "uniwind";
+@import "./src/styles/theme.css";
+
+/* beUI theme: Coral on Neutral */
+:root {
+    --background: oklch(99% 0 0);
+    --foreground: oklch(15% 0 0);
+    --card: oklch(97% 0 0);
+    --muted-foreground: oklch(50% 0 0);
+    --border: oklch(15% 0 0 / 0.06);
+    --border-strong: oklch(15% 0 0 / 0.12);
+    --primary: oklch(64% 0.17 37);
+    --primary-foreground: oklch(99% 0 0);
+    --accent: oklch(64% 0.17 37);
+    --accent-fg: oklch(99% 0 0);
+    --ring: oklch(64% 0.17 37 / 0.5);
+}
+
+.dark {
+    --background: #151515;
+    --foreground: oklch(96% 0 0);
+    --card: #1c1c1c;
+    --muted-foreground: oklch(62% 0 0);
+    --border: rgb(255 255 255 / 0.05);
+    --border-strong: rgb(255 255 255 / 0.1);
+    --primary: oklch(70% 0.15 37);
+    --primary-foreground: oklch(18% 0.02 37);
+    --accent: oklch(70% 0.15 37);
+    --accent-fg: oklch(18% 0.02 37);
+    --ring: oklch(70% 0.15 37 / 0.5);
+}

@@ -1,0 +1,7 @@
+{
+  "name": "letter-writer",
+  "version": "1.0.0",
+  "description": "Writes the weekly letter with Apple's on-device language model.",
+  "main": "index.ts",
+  "private": true
+}
