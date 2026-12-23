@@ -8,7 +8,7 @@ export type { Habit } from "./habits";
 /** What the habit form edits. History, dates and the id stay as they are. */
 export type HabitInput = Pick<
   Habit,
-  "kind" | "name" | "icon" | "target" | "unit" | "frequency" | "note" | "reminders" | "health" | "small" | "anchor"
+  "kind" | "name" | "icon" | "target" | "unit" | "frequency" | "note" | "reminders" | "health" | "small" | "anchor" | "quickAdds"
 >;
 
 /** A weekly letter, and the facts it was written from: new facts mean a new letter. */

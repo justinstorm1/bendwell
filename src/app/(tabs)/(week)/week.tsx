@@ -272,7 +272,7 @@ export default function WeekScreen() {
       <ScrollView
         className='bg-background'
         contentInsetAdjustmentBehavior='automatic'
-        contentContainerClassName='px-4 pt-6 pb-8 gap-6'
+        contentContainerClassName='px-4 pt-6 pb-8 gap-6 w-full max-w-[640px] self-center'
       >
         <Text className='font-semibold text-muted'>{formatRange(start, addDays(start, 6))}</Text>
 

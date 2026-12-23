@@ -8,6 +8,7 @@
     "scheme": "bendwell",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "supportsTablet": true,
       "icon": "./assets/app.icon",
       "useCocoaPods": true,
       "bundleIdentifier": "com.stormxr.bendwell",
@@ -127,7 +128,8 @@
             "minSdkVersion": 26
           }
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,

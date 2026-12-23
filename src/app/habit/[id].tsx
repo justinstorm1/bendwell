@@ -300,7 +300,7 @@ export default function HabitScreen() {
         bottomOffset={24}
         // Not a core component, so Uniwind classes don't reach it: plain styles.
         style={{ backgroundColor: colors.background }}
-        contentContainerStyle={{ gap: 24, padding: 16, paddingBottom: 40 }}
+        contentContainerStyle={{ gap: 24, padding: 16, paddingBottom: 40, width: '100%', maxWidth: 640, alignSelf: 'center' }}
         contentInsetAdjustmentBehavior='automatic'
         keyboardShouldPersistTaps='handled'
         keyboardDismissMode='interactive'
@@ -339,6 +339,23 @@ export default function HabitScreen() {
               <Text className='text-center text-sm text-muted'>{ringCaption}</Text>
             </View>
           </HabitRing>
+          {habit.quickAdds?.length ? (
+            <View className='flex-row flex-wrap justify-center gap-2'>
+              {habit.quickAdds.map((amount) => (
+                <Pressable
+                  key={amount}
+                  onPress={() => change(amount)}
+                  accessibilityRole='button'
+                  accessibilityLabel={`Add ${formatAmount(amount)} ${unit}`}
+                  className='rounded-full bg-primary/15 px-4 py-2 active:opacity-70'
+                >
+                  <Text className='text-[15px] font-semibold text-primary' style={{ fontVariant: ['tabular-nums'] }}>
+                    +{formatAmount(amount)} {unit}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
 
         {state === 'bent' && day === today ? (

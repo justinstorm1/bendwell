@@ -22,6 +22,7 @@ import {
     isSkipped,
     missedOn,
     onlySmallOn,
+    progressOn,
     readyToGraduate,
     shortStreak,
     smallReached,
@@ -33,7 +34,7 @@ import { toolbarIcons } from '@/lib/toolbar-icons';
 import { router, Stack } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Alert, type ColorValue, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, type ColorValue, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 type ActionIconProps = { size: number; color: ColorValue | undefined };
 
@@ -57,6 +58,10 @@ function TrashIcon({ size, color }: ActionIconProps) {
     return <SymbolView name={{ ios: 'trash', android: 'delete' }} size={size} tintColor={color} />;
 }
 
+// From this window width, Building and Quitting sit side by side: an iPad, or an
+// unfolded iPhone Duo. Read from the window so folding switches it at once.
+const TWO_COLUMNS = 768;
+
 function titleFor(day: DateKey, today: DateKey) {
     if (day === today) return 'Today';
     if (day === toKey(addDays(fromKey(today), -1))) return 'Yesterday';
@@ -78,9 +83,11 @@ type HabitSectionProps = {
     day: DateKey;
     today: DateKey;
     weekStartsOn: WeekStart;
+    /** Shares the row with the other section. */
+    column?: boolean;
 };
 
-function HabitSection({ title, hint, habits, day, today, weekStartsOn }: HabitSectionProps) {
+function HabitSection({ title, hint, habits, day, today, weekStartsOn, column }: HabitSectionProps) {
     const colors = useColors();
     if (habits.length === 0) return null;
 
@@ -164,7 +171,7 @@ function HabitSection({ title, hint, habits, day, today, weekStartsOn }: HabitSe
     });
 
     return (
-        <View className='gap-2'>
+        <View className={column ? 'flex-1 gap-2' : 'gap-2'}>
             <Text className='font-semibold ms-2 text-muted'>{title}</Text>
             <SwipeableList
                 items={items}
@@ -183,6 +190,7 @@ export default function TodayScreen() {
     const mastered = everyHabit.length - habits.length;
     const { weekStartsOn, energyCheck } = useSettings();
     const today = useToday();
+    const twoColumns = useWindowDimensions().width >= TWO_COLUMNS;
     const yesterday = toKey(addDays(fromKey(today), -1));
     // No pick means today, so the screen moves on by itself at midnight.
     const [picked, setPicked] = useState<DateKey | null>(null);
@@ -196,6 +204,8 @@ export default function TodayScreen() {
     // Skipped habits still show, but aren't counted for the day.
     const dueHabits = dayHabits.filter((habit) => dueOn(habit, selected));
     const doneCount = dueHabits.filter((habit) => isDoneOn(habit, selected, weekStartsOn)).length;
+    // The ring fills with partial progress; the number counts finished habits.
+    const progress = dueHabits.reduce((sum, habit) => sum + progressOn(habit, selected, weekStartsOn), 0);
     const leftCount = building.filter((habit) => dueOn(habit, selected) && !isDoneOn(habit, selected, weekStartsOn)).length;
     const overCount = quitting.filter((habit) => dueOn(habit, selected) && !isDoneOn(habit, selected, weekStartsOn)).length;
     const unexplained = habits.filter(
@@ -250,7 +260,7 @@ export default function TodayScreen() {
             <ScrollView
                 className='bg-background'
                 contentInsetAdjustmentBehavior='automatic'
-                contentContainerClassName='px-4 pb-8 gap-6'
+                contentContainerClassName={`px-4 pb-8 gap-6 w-full self-center ${twoColumns ? 'max-w-[960px]' : 'max-w-[640px]'}`}
             >
                 <View className='flex-row justify-between items-center mt-6'>
                     <View className='flex-1'>
@@ -259,7 +269,7 @@ export default function TodayScreen() {
                         </Text>
                         <Text className='font-bold text-lg text-foreground'>{status}</Text>
                     </View>
-                    <Donut segments={[{ value: doneCount }]} total={Math.max(1, dueHabits.length)} size={65} thickness={7}>
+                    <Donut segments={[{ value: progress }]} total={Math.max(1, dueHabits.length)} size={65} thickness={7}>
                         <NumberTicker
                             value={doneCount}
                             suffix={`/${dueHabits.length}`}
@@ -274,7 +284,7 @@ export default function TodayScreen() {
                 {isToday && energyCheck && building.length > 0 ? <EnergyCheck day={today} habits={building} /> : null}
 
                 {dayHabits.length > 0 ? (
-                    <>
+                    <View className={twoColumns ? 'flex-row items-start gap-6' : 'gap-6'}>
                         <HabitSection
                             title='Building'
                             hint={
@@ -286,6 +296,7 @@ export default function TodayScreen() {
                             day={selected}
                             today={today}
                             weekStartsOn={weekStartsOn}
+                            column={twoColumns}
                         />
                         <HabitSection
                             title='Quitting'
@@ -294,8 +305,9 @@ export default function TodayScreen() {
                             day={selected}
                             today={today}
                             weekStartsOn={weekStartsOn}
+                            column={twoColumns}
                         />
-                    </>
+                    </View>
                 ) : mastered > 0 && habits.length === 0 ? null : (
                     <View className='items-center gap-3 rounded-2xl border border-border bg-surface px-6 py-10'>
                         <SymbolView name={{ ios: 'checklist', android: 'checklist' }} tintColor={colors.muted} size={36} />

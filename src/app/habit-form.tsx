@@ -1,4 +1,5 @@
 import { BottomSheet, BottomSheetScrollView } from "@/components/bottom-sheet";
+import { Button } from "@/components/button";
 import { Input } from "@/components/input";
 import { Stepper } from "@/components/stepper";
 import { Tabs, TabsList, TabsTrigger } from "@/components/tabs";
@@ -94,6 +95,77 @@ function SmallField({ small, target, unit, onChange }: SmallFieldProps) {
             autoCapitalize="sentences"
             accessibilityLabel="What the small version is"
           />
+        </View>
+      ) : null}
+    </Field>
+  );
+}
+
+const MAX_QUICK_ADDS = 4;
+
+function formatAmount(value: number) {
+  return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+}
+
+type QuickAddFieldProps = { amounts: number[]; unit: string; onChange: (amounts: number[]) => void };
+
+/** Amounts the habit's screen offers as one-tap buttons under its ring, such as +250 ml. */
+function QuickAddField({ amounts, unit, onChange }: QuickAddFieldProps) {
+  const colors = useColors();
+  const [draft, setDraft] = useState("");
+  const units = unit || "times";
+  // Amounts can be fractional, such as 0.5 km, written with a comma or a point.
+  const amount = Math.round(Number(draft.replace(",", ".")) * 100) / 100;
+  const full = amounts.length >= MAX_QUICK_ADDS;
+  const valid = draft.trim() !== "" && Number.isFinite(amount) && amount > 0 && !amounts.includes(amount) && !full;
+  const add = () => {
+    if (!valid) return;
+    Haptics.selectionAsync();
+    onChange([...amounts, amount].sort((a, b) => a - b));
+    setDraft("");
+  };
+  return (
+    <Field
+      label="Quick add"
+      hint={
+        full
+          ? `That’s the most, ${MAX_QUICK_ADDS}. Tap one to remove it.`
+          : `One-tap buttons under the ring on the habit’s screen, such as +2 ${units}. Up to ${MAX_QUICK_ADDS}.`
+      }
+    >
+      {amounts.length > 0 ? (
+        <View className="flex-row flex-wrap gap-2">
+          {amounts.map((value) => (
+            <Pressable
+              key={value}
+              onPress={() => onChange(amounts.filter((item) => item !== value))}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove quick add of ${formatAmount(value)} ${units}`}
+              className="flex-row items-center gap-1.5 rounded-full border border-border bg-surface py-1.5 ps-3 pe-2.5 active:opacity-70"
+            >
+              <Text className="text-sm font-medium text-foreground">
+                +{formatAmount(value)} {units}
+              </Text>
+              <SymbolView name={{ ios: "xmark", android: "close" }} size={11} tintColor={colors.muted} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {!full ? (
+        <View className="flex-row items-center gap-3">
+          <Input
+            className="flex-1"
+            placeholder={`Amount in ${units}`}
+            value={draft}
+            onChangeText={setDraft}
+            keyboardType="decimal-pad"
+            returnKeyType="done"
+            onSubmitEditing={add}
+            accessibilityLabel={`Quick add amount, in ${units}`}
+          />
+          <Button variant="outline" disabled={!valid} onPress={add}>
+            Add
+          </Button>
         </View>
       ) : null}
     </Field>
@@ -400,6 +472,7 @@ export default function HabitFormScreen() {
   const [health, setHealth] = useState<HealthMetric | undefined>(habit?.health);
   const [small, setSmall] = useState<SmallVersion | undefined>(habit?.small);
   const [anchor, setAnchor] = useState(habit?.anchor ?? "");
+  const [quickAdds, setQuickAdds] = useState<number[]>(habit?.quickAdds ?? []);
   // Android shows the form in beUI's sheet, which slides away before the route closes.
   const [sheetOpen, setSheetOpen] = useState(true);
 
@@ -445,6 +518,7 @@ export default function HabitFormScreen() {
     health: kind === "build" ? health : undefined,
     small: smallAllowed && small ? cleanSmall(small) : undefined,
     anchor: anchor.trim() || undefined,
+    quickAdds: quickAdds.length > 0 ? quickAdds : undefined,
   };
 
   // Linking a measurement takes its unit, and its usual goal while the goal is still untouched.
@@ -573,6 +647,8 @@ export default function HabitFormScreen() {
 
       {smallAllowed ? <SmallField small={small} target={target} unit={unit.trim()} onChange={setSmall} /> : null}
 
+      <QuickAddField amounts={quickAdds} unit={unit.trim()} onChange={setQuickAdds} />
+
       <Field label="Anchor" hint="The routine it follows. It shows with the habit, and in its reminders.">
         <Input
           placeholder="After coffee, after brushing teeth…"
@@ -630,7 +706,7 @@ export default function HabitFormScreen() {
         <BottomSheetScrollView
           // The sheet is already full height, so the form scrolls to keep fields above the keyboard.
           avoidKeyboard
-          contentContainerStyle={{ gap: 24, padding: 16, paddingBottom: 40 + insets.bottom }}
+          contentContainerStyle={{ gap: 24, padding: 16, paddingBottom: 40 + insets.bottom, width: "100%", maxWidth: 640, alignSelf: "center" }}
         >
           {fields}
         </BottomSheetScrollView>
@@ -666,7 +742,7 @@ export default function HabitFormScreen() {
         bottomOffset={24}
         // Not a core component, so Uniwind classes don't reach it: plain styles.
         style={{ backgroundColor: colors.background }}
-        contentContainerStyle={{ gap: 24, padding: 16, paddingBottom: 40 }}
+        contentContainerStyle={{ gap: 24, padding: 16, paddingBottom: 40, width: "100%", maxWidth: 640, alignSelf: "center" }}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"

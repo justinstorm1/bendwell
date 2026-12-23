@@ -1,6 +1,7 @@
 import type { LandscapeWidgetProps, TodayActivityProps, TodayWidgetProps, WidgetHabit } from "@/widgets/types";
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
+import { applyControlTaps, applyTap, publishControls } from "./controls";
 import { addDays, type DateKey, fromKey, todayKey, toKey, type WeekStart } from "./dates";
 import {
   activeOn,
@@ -15,7 +16,7 @@ import {
   smallReached,
   streakInfo,
 } from "./habits";
-import { getHabits, getSettings, setCount, setWidgetSeq } from "./store";
+import { getHabits, getSettings, setWidgetSeq } from "./store";
 
 // The widget modules call into expo-widgets as they load. A build made before
 // expo-widgets was added has no native side for them, so they load lazily and
@@ -177,17 +178,6 @@ function todayActivityProps(habits: Habit[], day: DateKey): TodayActivityProps {
 }
 
 /** Logs one tap made in the widget: one more toward the goal, or the day marked. */
-function applyTap(id: string, day: DateKey) {
-  const habit = getHabits().find((item) => item.id === id);
-  if (!habit || habit.kind !== "build") return;
-  const count = countOn(habit, day);
-  if (isDaily(habit)) {
-    if (count < habit.target) setCount(id, day, count + 1);
-  } else if (count === 0) {
-    setCount(id, day, 1);
-  }
-}
-
 /**
  * Applies taps made in the iOS widget since the app last looked. Each tap is
  * numbered, and only numbers past the last one applied count, so none is
@@ -238,8 +228,14 @@ async function updateTodayActivity(widgets: WidgetModules, habits: Habit[], day:
 }
 
 async function refresh() {
+  // Taps from Control Center first, so everything below shows them.
+  applyControlTaps();
   const widgets = load();
-  if (!widgets) return;
+  if (widgets) await refreshWidgetKit(widgets);
+  publishControls(getHabits(), todayKey());
+}
+
+async function refreshWidgetKit(widgets: WidgetModules) {
   await applyWidgetTaps(widgets);
   const habits = getHabits();
   const day = todayKey();
@@ -265,7 +261,7 @@ async function refresh() {
 
 let queue: Promise<void> = Promise.resolve();
 
-/** Brings the widget and Live Activity up to date. Calls run one at a time. */
+/** Brings the widgets, Live Activity and Control Center controls up to date. Calls run one at a time. */
 export function refreshWidgets() {
   queue = queue.then(refresh).catch(() => undefined);
   return queue;

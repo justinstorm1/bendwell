@@ -86,6 +86,8 @@ export type Habit = {
   smallDone?: Record<DateKey, true>;
   /** The routine the habit follows, such as "After coffee". */
   anchor?: string;
+  /** Amounts the habit's screen adds in one tap, such as 250 for "+250 ml". Smallest first. */
+  quickAdds?: number[];
   /** Why missed days were missed, as the person said. */
   missReasons?: Record<DateKey, MissReason>;
   /** The day the habit graduated: it's automatic now, off Today and on the Mastered shelf. */
@@ -261,6 +263,20 @@ export function isDoneOn(habit: Habit, day: DateKey, weekStartsOn: WeekStart) {
   if (habit.kind === "quit") return periodToDate(habit, day, weekStartsOn) <= habit.target;
   if (isDaily(habit)) return countOn(habit, day) >= habit.target || (isLowDay(day) && smallReached(habit, day));
   return countOn(habit, day) > 0 || periodToDate(habit, day, weekStartsOn) >= habit.target;
+}
+
+/**
+ * How much of a day's goal was reached, from 0 to 1, for rings that sum up a
+ * day: 50 of 100 push-ups is half. Daily build habits fill part-way; a yes/no
+ * habit's small version is half, unless it counts in full that day. Everything
+ * else is all or nothing: a quit habit is within its limit or not, and a
+ * longer-period habit is done that day or not.
+ */
+export function progressOn(habit: Habit, day: DateKey, weekStartsOn: WeekStart) {
+  if (isDoneOn(habit, day, weekStartsOn)) return 1;
+  if (habit.kind === "quit" || !isDaily(habit)) return 0;
+  if (habit.target === 1) return onlySmallOn(habit, day) ? 0.5 : 0;
+  return Math.min(1, countOn(habit, day) / goalOn(habit, day));
 }
 
 export type StreakState = "active" | "bent" | "none";

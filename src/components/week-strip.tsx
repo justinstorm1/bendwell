@@ -1,6 +1,6 @@
 import { Donut } from "@/components/donut";
 import { addDays, type DateKey, fromKey, startOfWeek, toKey, todayKey, type WeekStart, weekDays } from "@/lib/dates";
-import { dueOn, type Habit, isDoneOn } from "@/lib/habits";
+import { dueOn, type Habit, isDoneOn, progressOn } from "@/lib/habits";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, Text, View } from "react-native";
@@ -119,6 +119,9 @@ function DayCell({ date, habits, weekStartsOn, isToday, isSelected, isFuture, on
   const key = toKey(date);
   const dayHabits = isFuture ? [] : habits.filter((habit) => dueOn(habit, key));
   const done = dayHabits.filter((habit) => isDoneOn(habit, key, weekStartsOn)).length;
+  // The ring fills with partial progress too: 50 of 100 push-ups is half a habit.
+  const progress = dayHabits.reduce((sum, habit) => sum + progressOn(habit, key, weekStartsOn), 0);
+  const percent = dayHabits.length > 0 ? Math.round((progress / dayHabits.length) * 100) : 0;
 
   return (
     <Pressable
@@ -126,13 +129,13 @@ function DayCell({ date, habits, weekStartsOn, isToday, isSelected, isFuture, on
       disabled={isFuture}
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected, disabled: isFuture }}
-      accessibilityLabel={`${date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}, ${done} of ${dayHabits.length} done`}
+      accessibilityLabel={`${date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}, ${done} of ${dayHabits.length} done${done < dayHabits.length && percent > 0 ? `, ${percent}% of the way` : ""}`}
       className={`w-11 items-center gap-1.5 rounded-2xl py-1.5 active:opacity-70 ${isSelected ? "bg-surface" : ""} ${isFuture ? "opacity-40" : ""}`}
     >
       <Text className={`text-sm ${isToday || isSelected ? "font-bold text-foreground" : "font-medium text-muted"}`}>
         {date.toLocaleDateString(undefined, { weekday: "narrow" })}
       </Text>
-      <Donut segments={[{ value: done }]} total={dayHabits.length} size={40} thickness={3} gap={0}>
+      <Donut segments={[{ value: progress }]} total={dayHabits.length} size={40} thickness={3} gap={0}>
         <Text className={`text-sm font-semibold ${isToday ? "text-primary" : "text-foreground"}`}>{date.getDate()}</Text>
       </Donut>
     </Pressable>

@@ -83,7 +83,7 @@ function Parallax({ index, x, width, children, style }: Paged & { children: Reac
       transform: [{ translateX: distance * width * 0.25 }],
     }
   })
-  return <Animated.View style={[style, animated]}>{children}</Animated.View>
+  return <Animated.View style={[styles.column, style, animated]}>{children}</Animated.View>
 }
 
 /**
@@ -471,7 +471,7 @@ export default function OnboardingScreen() {
             <Dot key={index} index={index} x={x} width={width} />
           ))}
         </View>
-        <Button size='lg' className='self-stretch' onPress={() => (page === DONE ? finish() : goTo(page + 1))}>
+        <Button size='lg' className='w-full max-w-[480px] self-center' onPress={() => (page === DONE ? finish() : goTo(page + 1))}>
           {primaryLabel}
         </Button>
       </View>
@@ -481,6 +481,8 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   bgRing: { position: 'absolute', borderRadius: 9999, borderWidth: 36, opacity: 0.06 },
+  // On an iPad the words would otherwise run the full width of the screen.
+  column: { width: '100%', maxWidth: 560, alignSelf: 'center' },
   swatchRing: { width: 44, height: 44, borderRadius: 22, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 32, height: 32, borderRadius: 16 },
 })

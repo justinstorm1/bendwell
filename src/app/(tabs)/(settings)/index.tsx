@@ -104,7 +104,7 @@ export default function SettingsScreen() {
         className='bg-background'
         contentInsetAdjustmentBehavior='automatic'
         keyboardShouldPersistTaps='handled'
-        contentContainerClassName='px-4 pt-6 pb-8 gap-6'
+        contentContainerClassName='px-4 pt-6 pb-8 gap-6 w-full max-w-[640px] self-center'
       >
         <Section title='Week' footer='Sets where each week begins in the Today strip and on the Week tab.'>
           <Text className='text-[15px] font-medium text-foreground'>Week starts on</Text>
