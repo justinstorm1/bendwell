@@ -3,7 +3,7 @@ import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import type { DateKey } from "./dates";
 import { HABIT_ICONS } from "./habit-icons";
-import { activeOn, countOn, type Habit, inProgress, isDaily, isDoneOn } from "./habits";
+import { activeOn, countOn, goalOn, type Habit, inProgress, isDaily, isDoneOn, progressOn } from "./habits";
 import { batch, getHabits, getSettings, setCount } from "./store";
 
 // Control Center controls (iOS 18), in targets/controls/. The app shares
@@ -43,8 +43,12 @@ function symbolFor(icon: string) {
   return icon in HABIT_ICONS ? HABIT_ICONS[icon as keyof typeof HABIT_ICONS].ios : "checkmark.circle";
 }
 
-/** The build habits a control can log, with the day's progress. Emoji icons fall back to a checkmark. */
-function controlHabits(habits: Habit[], day: DateKey) {
+/**
+ * Today's build habits with their progress, as the Control Center controls
+ * and the watch app read them. Each side ignores fields it doesn't use. Emoji
+ * icons fall back to a checkmark: both can only draw SF Symbols.
+ */
+export function sharedHabits(habits: Habit[], day: DateKey) {
   const { weekStartsOn } = getSettings();
   return inProgress(habits)
     .filter((habit) => habit.kind === "build" && activeOn(habit, day))
@@ -54,16 +58,20 @@ function controlHabits(habits: Habit[], day: DateKey) {
       symbol: symbolFor(habit.icon),
       count: countOn(habit, day),
       target: habit.target,
+      /** The day's goal: the small version's amount on a low-energy day. */
+      goal: goalOn(habit, day),
       unit: habit.unit || "times",
       done: isDoneOn(habit, day, weekStartsOn),
       daily: isDaily(habit),
+      progress: progressOn(habit, day, weekStartsOn),
+      quickAdds: habit.quickAdds ?? [],
     }));
 }
 
 /** Shares the day's habits with the controls and has them redrawn. */
 export function publishControls(habits: Habit[], day: DateKey) {
   if (!storage) return;
-  storage.set(HABITS_KEY, JSON.stringify({ day, habits: controlHabits(habits, day) }));
+  storage.set(HABITS_KEY, JSON.stringify({ day, habits: sharedHabits(habits, day) }));
   ExtensionStorage.reloadControls();
 }
 

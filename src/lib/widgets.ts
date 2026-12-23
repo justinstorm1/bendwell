@@ -2,6 +2,7 @@ import type { LandscapeWidgetProps, TodayActivityProps, TodayWidgetProps, Widget
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { applyControlTaps, applyTap, publishControls } from "./controls";
+import { applyWatchLogs, listenForWatchLogs, publishWatch } from "./watch";
 import { addDays, type DateKey, fromKey, todayKey, toKey, type WeekStart } from "./dates";
 import {
   activeOn,
@@ -228,11 +229,15 @@ async function updateTodayActivity(widgets: WidgetModules, habits: Habit[], day:
 }
 
 async function refresh() {
-  // Taps from Control Center first, so everything below shows them.
+  // Taps from Control Center and logs from the watch first, so everything below shows them.
   applyControlTaps();
+  applyWatchLogs();
   const widgets = load();
   if (widgets) await refreshWidgetKit(widgets);
-  publishControls(getHabits(), todayKey());
+  const habits = getHabits();
+  const day = todayKey();
+  publishControls(habits, day);
+  publishWatch(habits, day);
 }
 
 async function refreshWidgetKit(widgets: WidgetModules) {
@@ -261,20 +266,26 @@ async function refreshWidgetKit(widgets: WidgetModules) {
 
 let queue: Promise<void> = Promise.resolve();
 
-/** Brings the widgets, Live Activity and Control Center controls up to date. Calls run one at a time. */
+/** Brings the widgets, Live Activity, Control Center controls and watch up to date. Calls run one at a time. */
 export function refreshWidgets() {
   queue = queue.then(refresh).catch(() => undefined);
   return queue;
 }
 
-/** Refreshes whenever the widget is tapped while the app is running. */
+/** Refreshes whenever the widget is tapped, or the watch logs something, while the app is running. */
 export function listenForWidgetTaps() {
+  const stopWatch = listenForWatchLogs(() => {
+    refreshWidgets();
+  });
   const widgets = load();
-  if (!widgets) return () => {};
+  if (!widgets) return stopWatch;
   const subscription = widgets.addUserInteractionListener(() => {
     refreshWidgets();
   });
-  return () => subscription.remove();
+  return () => {
+    subscription.remove();
+    stopWatch();
+  };
 }
 
 /** Whether this device and build can show Live Activities. */

@@ -5,6 +5,7 @@ import { DEFAULT_PRIMARY_COLOR, getHabits, getSettings, useHabits, useSettings }
 import { prepareSounds } from "@/lib/sounds";
 import { syncHealth } from "@/lib/health";
 import { intentCatalogSignature, publishIntentCatalog, useSiriRequests } from "@/lib/intents";
+import { sharedHabits } from "@/lib/controls";
 import { listenForWidgetTaps, refreshWidgets, todayWidgetProps } from "@/lib/widgets";
 import { useToday } from "@/hooks/use-today";
 import { applyPrimaryColor } from "@/lib/theme";
@@ -33,15 +34,17 @@ function useReminderSync() {
 }
 
 /**
- * Keeps the Home Screen widget and the Live Activity current: whenever what
- * they show changes, when the app comes back to the front (taps made in the
- * widget meanwhile are applied first), and when the widget is tapped.
+ * Keeps the Home Screen widget, the Live Activity, the Control Center controls
+ * and the watch current: whenever what they show changes, when the app comes
+ * back to the front (taps and logs made in them meanwhile are applied first),
+ * and when the widget is tapped or the watch logs something.
  */
 function useWidgetSync() {
   const habits = useHabits();
   const { liveActivity } = useSettings();
   const today = useToday();
-  const signature = JSON.stringify([todayWidgetProps(habits, today), liveActivity]);
+  // The controls and the watch read more than the widget, such as quick adds.
+  const signature = JSON.stringify([todayWidgetProps(habits, today), sharedHabits(habits, today), liveActivity]);
 
   useEffect(() => {
     refreshWidgets();

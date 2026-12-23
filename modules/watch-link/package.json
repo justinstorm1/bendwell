@@ -1,0 +1,7 @@
+{
+  "name": "watch-link",
+  "version": "1.0.0",
+  "description": "Talks to the Bendwell Apple Watch app over WatchConnectivity.",
+  "main": "index.ts",
+  "private": true
+}
