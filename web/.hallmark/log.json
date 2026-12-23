@@ -1,0 +1,30 @@
+[
+ {
+  "shape": "pinned feature run (swapped from marquee-hero)",
+  "theme": "bloom",
+  "axes": "light/grotesk-sans/warm",
+  "hero": "settled",
+  "nav": "masthead",
+  "footer": "letter close",
+  "imagery": "screenshots 6 (simctl), full screens in an iPhone 18 Pro frame",
+  "photos": [],
+  "entry": "none; scroll-linked view() settle by request",
+  "fingerprint": "settled/masthead/letter/bloom/try/product",
+  "sections": [
+   "hero",
+   "before-after lanes",
+   "switcher",
+   "figure split",
+   "rows",
+   "close split",
+   "footer"
+  ],
+  "signature": "two lanes of the same two weeks, one streak breaking and one bending, days you can miss",
+  "waived": [
+   "47b"
+  ],
+  "prompt": "Bendwell landing page, iPhone habit tracker",
+  "date": "2026-12-23",
+  "mode": "build"
+ }
+]
