@@ -1,5 +1,6 @@
 import { Button } from '@/components/button'
 import { InsightCard } from '@/components/insight-card'
+import { ProCard } from '@/components/pro-card'
 import { NumberTicker } from '@/components/number'
 import { useColors } from '@/hooks/use-colors'
 import { useToday } from '@/hooks/use-today'
@@ -21,6 +22,7 @@ import {
   streakInfo,
 } from '@/lib/habits'
 import { insights, summarizeWeek } from '@/lib/insights'
+import { usePro } from '@/lib/pro'
 import { useHabits, useSettings } from '@/lib/store'
 import { toolbarIcons } from '@/lib/toolbar-icons'
 import { router, Stack } from 'expo-router'
@@ -53,6 +55,25 @@ function dayOptions(habit: Habit, day: DateKey, skipped: boolean, logged: boolea
     ...(logged ? [{ text: 'Clear Day', style: 'destructive' as const, onPress: () => clearDay(habit, day) }] : []),
     { text: 'Cancel', style: 'cancel' },
   ])
+}
+
+/** A count short enough for a day's circle: 6548 is "6.5k". Rounds down, so it never claims more than was logged. */
+function shortCount(count: number) {
+  const [scale, unit] = count >= 1_000_000 ? [1_000_000, 'm'] : count >= 1000 ? [1000, 'k'] : [1, '']
+  const value = count / scale
+  // Room for one decimal only below 10, and not beside a wide "m". The nudge keeps 0.1 + 0.7 from becoming 0.7.
+  const step = value < 10 && unit !== 'm' ? 10 : 1
+  return `${(Math.floor(value * step + 1e-6) / step).toLocaleString(undefined, { maximumFractionDigits: 1 })}${unit}`
+}
+
+/** A count inside a day's circle, smaller the longer it is. The circle can't grow with the system's text size. */
+function CellCount({ count, className }: { count: number; className: string }) {
+  const text = shortCount(count)
+  return (
+    <Text allowFontScaling={false} numberOfLines={1} className={`font-bold ${className}`} style={{ fontSize: text.length > 3 ? 10 : text.length > 2 ? 11 : 12 }}>
+      {text}
+    </Text>
+  )
 }
 
 type CellProps = { habit: Habit; day: DateKey; today: DateKey; weekStartsOn: WeekStart }
@@ -91,7 +112,7 @@ function WeekCell({ habit, day, today, weekStartsOn }: CellProps) {
       state = 'Clean'
     } else {
       shape = done ? 'bg-warning' : 'bg-destructive'
-      content = <Text className='text-xs font-bold text-white'>{count}</Text>
+      content = <CellCount count={count} className='text-white' />
       state = `${count} logged${done ? ', within the limit' : ', over the limit'}`
     }
   } else if (done && isDaily(habit) && onlySmallOn(habit, day)) {
@@ -109,7 +130,7 @@ function WeekCell({ habit, day, today, weekStartsOn }: CellProps) {
     state = 'Small version: streak bent, not broken'
   } else if (count > 0) {
     shape = 'border-2 border-primary'
-    content = <Text className='text-xs font-bold text-primary'>{count}</Text>
+    content = <CellCount count={count} className='text-primary' />
     state = `${count} of ${habit.target}`
   } else if (done) {
     shape = 'bg-primary/15'
@@ -223,7 +244,10 @@ export default function WeekScreen() {
   const days = weekDays(start).map(toKey)
   // Only days that have happened, and only habits that existed on them, count.
   const { percent, perfectDays } = summarizeWeek(habits, days, today, weekStartsOn)
-  const patterns = insights(habits, today, weekStartsOn).slice(0, 3)
+  const found = insights(habits, today, weekStartsOn).slice(0, 3)
+  // Everyone sees the strongest pattern; Pro shows the rest.
+  const patterns = usePro().has('insights') ? found : found.slice(0, 1)
+  const hidden = found.length - patterns.length
 
   const streaks = habits.map((habit) => ({ habit, ...streakInfo(habit, today, weekStartsOn) }))
   const top = streaks.reduce<(typeof streaks)[number] | null>(
@@ -326,6 +350,13 @@ export default function WeekScreen() {
                   icon={{ ios: 'sparkles', android: 'auto_awesome' }}
                 />
               )}
+              {hidden > 0 ? (
+                <ProCard
+                  feature='insights'
+                  headline={hidden === 1 ? '1 more pattern found' : `${hidden} more patterns found`}
+                  detail='See them all with Pro'
+                />
+              ) : null}
             </View>
 
             <View className='flex-row gap-3'>

@@ -1,7 +1,7 @@
 import { habitIcon, isEmojiIcon } from "@/lib/habit-icons";
 import { SymbolView } from "expo-symbols";
 import type { ColorValue, StyleProp, ViewStyle } from "react-native";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 
 type HabitIconProps = {
   icon: string;
@@ -21,8 +21,9 @@ export function HabitIcon({ icon, size, color, style }: HabitIconProps) {
         importantForAccessibility="no"
         allowFontScaling={false}
         numberOfLines={1}
-        adjustsFontSizeToFit
-        style={{ fontSize: size, lineHeight: size * 1.25, textAlign: "center" }}
+        // On Android this shrinks an emoji to a dot, however much room it has.
+        adjustsFontSizeToFit={Platform.OS === "ios"}
+        style={{ fontSize: size, lineHeight: size * 1.25, textAlign: "center", includeFontPadding: false }}
       >
         {icon}
       </Text>

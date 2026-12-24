@@ -80,6 +80,11 @@ export type Habit = {
    * count is raised to what Health measured; amounts added by hand on top stay.
    */
   health?: HealthMetric;
+  /**
+   * Days whose count came from Health. Those counts never leave this device.
+   * Missing on a linked habit that arrived by sync, until its history is read here.
+   */
+  healthDays?: Record<DateKey, true>;
   /** Daily build habits: a smaller goal for hard days. */
   small?: SmallVersion;
   /** Days the small version was done, for habits where it isn't an amount. */

@@ -1,6 +1,7 @@
 import { BottomSheet, BottomSheetScrollView } from "@/components/bottom-sheet";
 import { Button } from "@/components/button";
 import { Input } from "@/components/input";
+import { useSheetRoute } from "@/components/sheet-screen";
 import { Stepper } from "@/components/stepper";
 import { Tabs, TabsList, TabsTrigger } from "@/components/tabs";
 import { TimeWheelPicker } from "@/components/time-wheel-picker";
@@ -20,6 +21,7 @@ import {
 } from "@/lib/habits";
 import { HEALTH_METRICS, HEALTH_SOURCE, healthAvailable, requestHealthAccess } from "@/lib/health";
 import { describeDays, ensureNotificationPermission, formatTime, newReminder } from "@/lib/reminders";
+import { usePro } from "@/lib/pro";
 import { addHabit, deleteHabit, type HabitInput, newId, updateHabit, useHabits, useSettings } from "@/lib/store";
 import { toolbarIcons } from "@/lib/toolbar-icons";
 import * as Haptics from "expo-haptics";
@@ -171,9 +173,6 @@ function QuickAddField({ amounts, unit, onChange }: QuickAddFieldProps) {
     </Field>
   );
 }
-
-// How long beUI's sheet takes to slide away before the route is popped.
-const SHEET_CLOSE_MS = 260;
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -386,8 +385,13 @@ type HealthFieldProps = {
 /** Links a build habit to a Health measurement, after asking to read it. */
 function HealthField({ value, onChange }: HealthFieldProps) {
   const [asking, setAsking] = useState(false);
+  const unlocked = usePro().has("health");
 
   const pick = async (metric: HealthMetric) => {
+    if (!unlocked) {
+      router.push({ pathname: "/pro", params: { feature: "health" } });
+      return;
+    }
     if (metric === value || asking) return;
     setAsking(true);
     const allowed = await requestHealthAccess(metric);
@@ -408,7 +412,11 @@ function HealthField({ value, onChange }: HealthFieldProps) {
     <Field
       label={`Fill in from ${HEALTH_SOURCE}`}
       hint={
-        value
+        !unlocked
+          ? value
+            ? `Paused. Habits that log themselves are part of Pro.`
+            : `Habits that log themselves are part of Pro.`
+          : value
           ? `Logged for you each time you open the app. You can still add to it by hand.`
           : `Pick what to read, and the habit logs itself.`
       }
@@ -474,7 +482,7 @@ export default function HabitFormScreen() {
   const [anchor, setAnchor] = useState(habit?.anchor ?? "");
   const [quickAdds, setQuickAdds] = useState<number[]>(habit?.quickAdds ?? []);
   // Android shows the form in beUI's sheet, which slides away before the route closes.
-  const [sheetOpen, setSheetOpen] = useState(true);
+  const { open: sheetOpen, close } = useSheetRoute();
 
   const title = habit ? "Edit Habit" : "New Habit";
   const trimmedName = name.trim();
@@ -489,14 +497,6 @@ export default function HabitFormScreen() {
     return { target: amount, label: value.label.trim() || (target > 1 ? `${amount} ${unit.trim() || "times"}` : "Small version") };
   };
 
-  const close = () => {
-    if (Platform.OS !== "android") {
-      router.back();
-      return;
-    }
-    setSheetOpen(false);
-    setTimeout(() => router.back(), SHEET_CLOSE_MS);
-  };
 
   const changeKind = (next: HabitKind) => {
     if (next === kind) return;

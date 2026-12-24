@@ -1,10 +1,10 @@
 import { Button } from '@/components/button'
+import { SheetScreen, useSheetRoute } from '@/components/sheet-screen'
 import { useColors } from '@/hooks/use-colors'
 import { useHabits } from '@/lib/store'
-import { toolbarIcons } from '@/lib/toolbar-icons'
-import { router, Stack, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { type SFSymbol, SymbolView } from 'expo-symbols'
-import { Linking, Platform, ScrollView, Share, Text, View } from 'react-native'
+import { Linking, Platform, Share, Text, View } from 'react-native'
 
 // Personal automations in the Shortcuts app that make good cues for a habit.
 const CUES: { label: string; detail: string; icon: string }[] = [
@@ -50,20 +50,16 @@ function Section({ title, icon, intro, children }: { title: string; icon: { ios:
  * Siri actions. On Android a tag holds a link that opens the app and logs.
  */
 export default function AutomationsScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>()
+  const sheet = useSheetRoute()
   const colors = useColors()
+  const { id } = useLocalSearchParams<{ id?: string }>()
   const habit = useHabits().find((item) => item.id === id)
   const name = habit ? `“${habit.name}”` : 'your habit'
   const ios = Platform.OS === 'ios'
   const link = `bendwell://log/${habit?.id ?? '<habit>'}`
 
   return (
-    <>
-      <Stack.Screen options={{ headerTitle: 'Cues and Tags', headerTitleStyle: { color: colors.foreground } }} />
-      <Stack.Toolbar placement='right'>
-        <Stack.Toolbar.Button icon={toolbarIcons.close} accessibilityLabel='Close' onPress={() => router.back()} />
-      </Stack.Toolbar>
-      <ScrollView className='bg-background' contentInsetAdjustmentBehavior='automatic' contentContainerClassName='gap-5 px-4 pt-4 pb-10'>
+    <SheetScreen title='Cues and Tags' sheet={sheet} contentClassName='gap-5 px-4 pt-4 pb-10'>
         {ios ? (
           <Section
             title='Remind me after a cue'
@@ -133,7 +129,6 @@ export default function AutomationsScreen() {
             Share Link
           </Button>
         ) : null}
-      </ScrollView>
-    </>
+    </SheetScreen>
   )
 }

@@ -130,7 +130,8 @@
           }
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "react-native-cloud-storage"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -40,7 +40,13 @@ export type Settings = {
   letters: Record<DateKey, Letter>;
 };
 
-type AppState = { version: 3; habits: Habit[]; settings: Settings };
+type AppState = {
+  version: 3;
+  habits: Habit[];
+  settings: Settings;
+  /** Whether habits say which days came from Health. Data saved before that is marked on load. */
+  healthMarked: true;
+};
 
 export const DEFAULT_PRIMARY_COLOR = "#ee6045";
 const OLD_DEFAULT_PRIMARY_COLOR = "#0285f7";
@@ -48,6 +54,7 @@ const OLD_DEFAULT_PRIMARY_COLOR = "#0285f7";
 const STORAGE_KEY = "habit-tracker/state";
 const DEFAULT_STATE: AppState = {
   version: 3,
+  healthMarked: true,
   habits: [],
   settings: {
     weekStartsOn: 0,
@@ -63,6 +70,8 @@ const DEFAULT_STATE: AppState = {
     letters: {},
   },
 };
+
+export const DEFAULT_SETTINGS = DEFAULT_STATE.settings;
 
 /** Habits saved before kinds and periods existed: yes/no, once a day. */
 type HabitV1 = {
@@ -93,21 +102,35 @@ function migrateV1(habit: HabitV1): Habit {
   };
 }
 
+/** Nothing says which of a linked habit's earlier days came from Health, so all of them count as if they did. */
+function markHealthDays(habit: Habit): Pick<Habit, "healthDays"> | null {
+  if (!habit.health) return null;
+  return { healthDays: Object.fromEntries(Object.keys(habit.log).map((day) => [day, true as const])) };
+}
+
 function load(): AppState {
   try {
     const saved = Storage.getItemSync(STORAGE_KEY);
     if (!saved) return DEFAULT_STATE;
-    const parsed = JSON.parse(saved) as { version?: number; habits?: unknown[]; settings?: Partial<Settings> };
+    const parsed = JSON.parse(saved) as { version?: number; habits?: unknown[]; settings?: Partial<Settings>; healthMarked?: boolean };
     const habits = (parsed.habits ?? []) as (Habit | HabitV1)[];
     const settings = { ...DEFAULT_STATE.settings, ...parsed.settings };
+    const healthMarked = parsed.healthMarked === true;
     // Version 3 made coral the default; anyone still on the old default blue moves with it.
     if ((parsed.version ?? 1) < 3 && settings.primaryColor === OLD_DEFAULT_PRIMARY_COLOR) settings.primaryColor = DEFAULT_PRIMARY_COLOR;
     return {
       version: 3,
+      healthMarked: true,
       habits:
         (parsed.version ?? 1) >= 2
           ? // Habits saved before reminders and urges existed have none.
-            (habits as Habit[]).map((habit) => ({ ...habit, reminders: habit.reminders ?? [], urges: habit.urges ?? {}, skips: habit.skips ?? {} }))
+            (habits as Habit[]).map((habit) => ({
+              ...habit,
+              reminders: habit.reminders ?? [],
+              urges: habit.urges ?? {},
+              skips: habit.skips ?? {},
+              ...(healthMarked ? null : markHealthDays(habit)),
+            }))
           : (habits as HabitV1[]).map(migrateV1),
       settings,
     };
@@ -148,7 +171,7 @@ export function batch(changes: () => void) {
   if (state !== before) update(state);
 }
 
-function subscribe(listener: () => void) {
+export function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -179,7 +202,8 @@ export function newId() {
 
 function createHabit(input: HabitInput): Habit {
   const today = todayKey();
-  return { ...input, id: newId(), createdAt: today, since: today, log: {}, urges: {}, skips: {} };
+  const healthDays = input.health ? { healthDays: {} } : null;
+  return { ...input, id: newId(), createdAt: today, since: today, log: {}, urges: {}, skips: {}, ...healthDays };
 }
 
 export function addHabit(input: HabitInput) {
@@ -193,7 +217,12 @@ export function addHabits(inputs: HabitInput[]) {
 export function updateHabit(id: string, input: HabitInput) {
   update({
     ...state,
-    habits: state.habits.map((habit) => (habit.id === id ? { ...habit, ...input } : habit)),
+    habits: state.habits.map((habit) => {
+      if (habit.id !== id) return habit;
+      // Linked here just now: Health fills in from this week, not the habit's whole past.
+      const linked = input.health && input.health !== habit.health;
+      return { ...habit, ...input, ...(linked ? { healthDays: habit.healthDays ?? {} } : null) };
+    }),
   });
 }
 
@@ -283,15 +312,19 @@ export function applyHealthCounts(counts: Record<string, Record<DateKey, number>
     if (!measured) return habit;
     let log = habit.log;
     let since = habit.since;
+    // An empty read may only mean permission is missing, so it doesn't count as read.
+    const read = Object.values(measured).some((value) => value > 0);
+    let healthDays = habit.healthDays ?? (read ? {} : undefined);
     for (const [day, value] of Object.entries(measured)) {
       if (value <= (log[day] ?? 0)) continue;
       if (log === habit.log) log = { ...habit.log };
       log[day] = value;
+      healthDays = { ...healthDays, [day]: true };
       if (day < since) since = day;
     }
-    if (log === habit.log) return habit;
+    if (log === habit.log && healthDays === habit.healthDays) return habit;
     changed = true;
-    return { ...habit, log, since };
+    return { ...habit, log, since, healthDays };
   });
   if (changed) update({ ...state, habits });
 }
@@ -318,6 +351,13 @@ export function logUrge(id: string, day: DateKey) {
       habit.id === id ? { ...habit, urges: { ...habit.urges, [day]: (habit.urges[day] ?? 0) + 1 } } : habit,
     ),
   });
+}
+
+/** Puts in place what sync merged or a file brought in. Settings that belong to the device stay. */
+export function applySynced(habits: Habit[], settings: Partial<Settings>) {
+  const next = { ...state.settings, ...settings };
+  setLowEnergyDays(lowDaysOf(next.energy));
+  update({ ...state, habits, settings: next });
 }
 
 // Settings

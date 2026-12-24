@@ -1,6 +1,8 @@
 import { Donut } from '@/components/donut'
 import { InsightCard } from '@/components/insight-card'
+import { ProCard } from '@/components/pro-card'
 import { NumberTicker } from '@/components/number'
+import { SheetScreen, useSheetRoute } from '@/components/sheet-screen'
 import { TextReveal, TextShimmer } from '@/components/text-animation'
 import { useColors } from '@/hooks/use-colors'
 import { useToday } from '@/hooks/use-today'
@@ -14,11 +16,10 @@ import type { Habit } from '@/lib/habits'
 import type { Letter } from '@/lib/store'
 import { useEffect, useState } from 'react'
 import Animated, { FadeIn } from 'react-native-reanimated'
+import { FREE_LETTERS, usePro } from '@/lib/pro'
 import { useHabits, useSettings } from '@/lib/store'
-import { toolbarIcons } from '@/lib/toolbar-icons'
-import { router, Stack } from 'expo-router'
 import { SymbolView } from 'expo-symbols'
-import { ScrollView, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
 function verdict(percent: number) {
   if (percent >= 85) return 'A great week. Keep the rhythm going.'
@@ -85,24 +86,22 @@ function LetterCard({ habits, days, today, weekStartsOn, summary }: LetterCardPr
 
 /** Last week at a glance: how it went, what helped, and where each streak stands. */
 export default function ReviewScreen() {
+  const sheet = useSheetRoute()
   const colors = useColors()
   const habits = inProgress(useHabits())
-  const { weekStartsOn } = useSettings()
+  const { weekStartsOn, letters } = useSettings()
   const today = useToday()
 
   const start = addDays(startOfWeek(fromKey(today), weekStartsOn), -7)
   const days = weekDays(start).map(toKey)
   const summary = summarizeWeek(habits, days, today, weekStartsOn)
   const top = insights(habits, today, weekStartsOn)[0]
+  // A letter already written stays readable, with or without Pro.
+  const lettered = usePro().has('letters') || !!letters[toKey(start)] || Object.keys(letters).length < FREE_LETTERS
   const quitting = habits.some((habit) => habit.kind === 'quit')
 
   return (
-    <>
-      <Stack.Screen options={{ headerTitle: 'Week in Review', headerTitleStyle: { color: colors.foreground } }} />
-      <Stack.Toolbar placement='right'>
-        <Stack.Toolbar.Button icon={toolbarIcons.close} accessibilityLabel='Close' onPress={() => router.back()} />
-      </Stack.Toolbar>
-      <ScrollView className='bg-background' contentInsetAdjustmentBehavior='automatic' contentContainerClassName='gap-6 px-4 pt-4 pb-10'>
+    <SheetScreen title='Week in Review' sheet={sheet} contentClassName='gap-6 px-4 pt-4 pb-10'>
         <Text className='text-center font-semibold text-muted'>{formatRange(start, addDays(start, 6))}</Text>
 
         <View className='items-center gap-5'>
@@ -135,7 +134,11 @@ export default function ReviewScreen() {
             icon={{ ios: 'star.circle.fill', android: 'stars' }}
           />
         ) : null}
-        {habits.length > 0 ? <LetterCard habits={habits} days={days} today={today} weekStartsOn={weekStartsOn} summary={summary} /> : null}
+        {habits.length === 0 ? null : lettered ? (
+          <LetterCard habits={habits} days={days} today={today} weekStartsOn={weekStartsOn} summary={summary} />
+        ) : (
+          <ProCard feature='letters' headline='Your week, in a letter' detail={`You’ve read your ${FREE_LETTERS} free letters. Pro writes one every week.`} />
+        )}
 
         {top ? <InsightCard {...top} /> : null}
 
@@ -161,7 +164,6 @@ export default function ReviewScreen() {
             </View>
           </View>
         ) : null}
-      </ScrollView>
-    </>
+    </SheetScreen>
   )
 }

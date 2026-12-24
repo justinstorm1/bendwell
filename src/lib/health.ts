@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import { addDays, type DateKey, fromKey, toKey, todayKey } from "./dates";
 import type { Habit, HealthMetric } from "./habits";
+import { hasFeature } from "./pro";
 import { applyHealthCounts, getHabits } from "./store";
 
 // Build habits can be filled in from Apple Health (iOS) or Health Connect
@@ -26,6 +27,9 @@ export const HEALTH_METRICS: { metric: HealthMetric; label: string; unit: string
 
 /** How many days back each sync reads, so a few days away from the app still fill in. */
 const DAYS_BACK = 7;
+/** How far back the first read goes for a habit that arrived by sync, without its Health days. */
+// Health Connect only shares the last 30 days before permission was given.
+const FIRST_READ_DAYS = Platform.OS === "ios" ? 366 : 30;
 
 let healthKit: HealthKit | null | undefined;
 let healthConnect: HealthConnect | null | undefined;
@@ -125,7 +129,8 @@ export async function requestHealthAccess(metric: HealthMetric): Promise<boolean
 /** The local days to read, oldest first, not before the habit was added. */
 function daysToRead(habit: Habit, today: DateKey) {
   const days: DateKey[] = [];
-  for (let back = DAYS_BACK - 1; back >= 0; back--) {
+  const daysBack = habit.healthDays ? DAYS_BACK : FIRST_READ_DAYS;
+  for (let back = daysBack - 1; back >= 0; back--) {
     const day = toKey(addDays(fromKey(today), -back));
     if (day >= habit.createdAt) days.push(day);
   }
@@ -305,7 +310,7 @@ export function syncHealth(): Promise<void> {
   syncing = (async () => {
     const today = todayKey();
     const linked = getHabits().filter((habit) => habit.kind === "build" && habit.health && !habit.graduatedAt);
-    if (linked.length === 0 || !healthAvailable()) return;
+    if (linked.length === 0 || !hasFeature("health") || !healthAvailable()) return;
     const counts: Record<string, Record<DateKey, number>> = {};
     for (const habit of linked) {
       const metric = habit.health as HealthMetric;

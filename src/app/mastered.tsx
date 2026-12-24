@@ -1,16 +1,16 @@
 import { HabitIcon } from '@/components/habit-icon'
+import { SheetScreen, useSheetRoute } from '@/components/sheet-screen'
 import { useColors } from '@/hooks/use-colors'
 import { formatDay } from '@/lib/dates'
 import { describeGoal } from '@/lib/habits'
 import { bringBackHabit, useHabits } from '@/lib/store'
-import { toolbarIcons } from '@/lib/toolbar-icons'
 import * as Haptics from 'expo-haptics'
-import { router, Stack } from 'expo-router'
 import { SymbolView } from 'expo-symbols'
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native'
+import { Alert, Pressable, Text, View } from 'react-native'
 
 /** Habits that became automatic. Each can come back to Today. */
 export default function MasteredScreen() {
+  const sheet = useSheetRoute()
   const colors = useColors()
   const mastered = useHabits().filter((habit) => habit.graduatedAt)
 
@@ -27,12 +27,7 @@ export default function MasteredScreen() {
     ])
 
   return (
-    <>
-      <Stack.Screen options={{ headerTitle: 'Mastered', headerTitleStyle: { color: colors.foreground } }} />
-      <Stack.Toolbar placement='right'>
-        <Stack.Toolbar.Button icon={toolbarIcons.close} accessibilityLabel='Close' onPress={() => router.back()} />
-      </Stack.Toolbar>
-      <ScrollView className='bg-background' contentInsetAdjustmentBehavior='automatic' contentContainerClassName='gap-4 px-4 pt-4 pb-10'>
+    <SheetScreen title='Mastered' sheet={sheet} contentClassName='gap-4 px-4 pt-4 pb-10'>
         <Text className='px-2 text-sm text-muted'>
           Habits you kept steady long enough that they run on their own now. Bring one back if it starts to slip.
         </Text>
@@ -67,7 +62,6 @@ export default function MasteredScreen() {
             ))}
           </View>
         )}
-      </ScrollView>
-    </>
+    </SheetScreen>
   )
 }

@@ -15,6 +15,7 @@ import { useColors } from '@/hooks/use-colors'
 import {
   DEFAULT_PRIMARY_COLOR,
   deleteAllHabits,
+  getHabits,
   setEnergyCheck,
   setLiveActivity,
   setSleepHint,
@@ -25,14 +26,18 @@ import {
   useHabits,
   useSettings,
 } from '@/lib/store'
+import { CLOUD_NAME, cloudSyncSupported, syncNow, type SyncStatus, turnOffSync, turnOnSync, useSyncStatus } from '@/lib/cloud-sync'
+import { type PlanId, PLANS, type ProOverride, setProOverride, simulateReinstall, usePro } from '@/lib/pro'
 import { playSuccess } from '@/lib/sounds'
 import { HEALTH_SOURCE, healthAvailable, requestHealthAccess } from '@/lib/health'
+import { type Backup, BackupError } from '@/lib/backup'
+import { exportData, importBackup, pickBackup } from '@/lib/transfer'
 import { liveActivitiesAvailable } from '@/lib/widgets'
 import { applyPrimaryColor, COLOR_PRESETS } from '@/lib/theme'
 import { router, Stack } from 'expo-router'
 import { SymbolView } from 'expo-symbols'
 import { useState } from 'react'
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native'
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 
 const PRESETS = COLOR_PRESETS
 
@@ -60,12 +65,91 @@ function LinkRow({ icon, title, detail, onPress }: { icon: { ios: string; androi
   )
 }
 
+function syncDetail({ on, phase, lastSynced }: SyncStatus) {
+  if (!on) return 'Off'
+  if (phase === 'signed-out') {
+    return Platform.OS === 'ios' ? 'Turn on iCloud Drive in the Settings app, under your name' : 'Signed out of Google. Reconnect to keep syncing.'
+  }
+  if (phase === 'no-build') return 'Needs a newer version of the app'
+  if (phase === 'error') return 'Couldn’t finish syncing. It will try again.'
+  if (phase === 'syncing' && !lastSynced) return 'Syncing…'
+  if (!lastSynced) return 'Waiting to sync'
+  return `Last synced ${new Date(lastSynced).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
+}
+
+const openPro = (feature?: string) => router.push({ pathname: '/pro', params: feature ? { feature } : {} })
+
+function proDetail(isPro: boolean, plan: PlanId | null) {
+  if (!isPro) return 'Sync, habits that log themselves, and more'
+  return plan ? `${PLANS[plan].name} plan` : 'Unlocked'
+}
+
+/** Development builds only: try every state without buying. */
+function ProTestSection() {
+  const { override } = usePro()
+  return (
+    <Section title='Pro testing' footer='Only in development builds. “Free” also hides what early users keep.'>
+      <Tabs variant='pill' value={override} onValueChange={(value) => setProOverride(value as ProOverride)}>
+        <TabsList>
+          <TabsTrigger value='off'>Real</TabsTrigger>
+          <TabsTrigger value='free'>Free</TabsTrigger>
+          <TabsTrigger value='pro'>Pro</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <Pressable onPress={simulateReinstall} accessibilityRole='button' className='active:opacity-70'>
+        <Text className='text-[15px] font-semibold text-primary'>Simulate Reinstall</Text>
+      </Pressable>
+    </Section>
+  )
+}
+
+function CloudSection() {
+  const saved = useSyncStatus()
+  const unlocked = usePro().has('sync')
+  const status = { ...saved, on: saved.on && unlocked }
+  const reconnect = Platform.OS === 'android' && status.phase === 'signed-out'
+  return (
+    <Section
+      title={CLOUD_NAME}
+      footer={`Keeps your habits the same on your ${Platform.OS === 'ios' ? 'iPhone and iPad, through your own iCloud' : 'Android devices, in a private folder in your own Google Drive'}. Numbers from ${HEALTH_SOURCE} and weekly letters stay on each device.`}
+    >
+      <View className='flex-row items-center justify-between gap-4'>
+        <View className='flex-1'>
+          <Text className='text-[15px] font-medium text-foreground'>Sync with {CLOUD_NAME}</Text>
+          <Text className='text-xs text-muted'>{unlocked ? syncDetail(status) : saved.on ? 'Paused. Sync is part of Pro.' : 'Part of Pro'}</Text>
+        </View>
+        <Switch checked={status.on} onCheckedChange={(on) => (!unlocked ? openPro('sync') : on ? turnOnSync() : turnOffSync())}
+          accessibilityLabel={`Sync with ${CLOUD_NAME}`} />
+      </View>
+      {status.on ? (
+        <>
+          <View className='h-px bg-border' />
+          <Pressable onPress={() => (reconnect ? turnOnSync() : syncNow())} accessibilityRole='button' className='active:opacity-70'>
+            <Text className='text-[15px] font-semibold text-primary'>{reconnect ? 'Reconnect Google Drive' : 'Sync Now'}</Text>
+          </Pressable>
+        </>
+      ) : null}
+    </Section>
+  )
+}
+
+const countHabits = (count: number) => `${count} ${count === 1 ? 'habit' : 'habits'}`
+
 export default function SettingsScreen() {
   const colors = useColors()
   const settings = useSettings()
   const habits = useHabits()
   // The picker previews while dragging; the color is saved once it settles.
   const [color, setColor] = useState(settings.primaryColor)
+  // A color synced from another device shows here too.
+  const [savedColor, setSavedColor] = useState(settings.primaryColor)
+  if (savedColor !== settings.primaryColor) {
+    setSavedColor(settings.primaryColor)
+    setColor(settings.primaryColor)
+  }
+  const { isPro, plan, has } = usePro()
+  const syncOn = useSyncStatus().on
+  const syncing = syncOn && has('sync')
 
   const preview = (value: string) => {
     const hex = value.slice(0, 7)
@@ -84,8 +168,48 @@ export default function SettingsScreen() {
     save(DEFAULT_PRIMARY_COLOR)
   }
 
+  const [moving, setMoving] = useState(false)
+
+  const runExport = async () => {
+    setMoving(true)
+    try {
+      await exportData()
+    } catch {
+      Alert.alert('Couldn’t export your data', 'Please try again.')
+    } finally {
+      setMoving(false)
+    }
+  }
+
+  const finishImport = (backup: Backup, mode: 'add' | 'replace') => {
+    importBackup(backup, mode)
+    Alert.alert('Import finished', `You now have ${countHabits(getHabits().length)}.`)
+  }
+
+  const runImport = async () => {
+    setMoving(true)
+    try {
+      const backup = await pickBackup()
+      if (!backup) return
+      if (habits.length === 0) return finishImport(backup, 'replace')
+      Alert.alert(
+        `Import ${countHabits(backup.habits.length)}?`,
+        `Add keeps your habits and fills in what’s missing. Replace removes everything here first${syncing ? ', on all your synced devices' : ''}.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Replace', style: 'destructive', onPress: () => finishImport(backup, 'replace') },
+          { text: 'Add', onPress: () => finishImport(backup, 'add') },
+        ],
+      )
+    } catch (error) {
+      Alert.alert('Couldn’t import this file', error instanceof BackupError ? error.message : 'Please try again.')
+    } finally {
+      setMoving(false)
+    }
+  }
+
   const confirmDeleteAll = () => {
-    Alert.alert('Delete all habits?', 'Every habit, its history and its streak will be deleted. This can’t be undone.', [
+    Alert.alert('Delete all habits?', `Every habit, its history and its streak will be deleted${syncing ? ' on all your synced devices' : ''}. This can’t be undone.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete All', style: 'destructive', onPress: deleteAllHabits },
     ])
@@ -106,6 +230,15 @@ export default function SettingsScreen() {
         keyboardShouldPersistTaps='handled'
         contentContainerClassName='px-4 pt-6 pb-8 gap-6 w-full max-w-[640px] self-center'
       >
+        <Section title='Bendwell Pro'>
+          <LinkRow
+            icon={{ ios: 'sparkles', android: 'auto_awesome' }}
+            title={isPro ? 'You have Pro' : 'Get Pro'}
+            detail={proDetail(isPro, plan)}
+            onPress={() => openPro()}
+          />
+        </Section>
+
         <Section title='Week' footer='Sets where each week begins in the Today strip and on the Week tab.'>
           <Text className='text-[15px] font-medium text-foreground'>Week starts on</Text>
           <Tabs
@@ -124,7 +257,20 @@ export default function SettingsScreen() {
           <ColorPicker value={color} onValueChange={preview} onValueCommit={save} alpha={false} className='gap-4'>
             <View className='flex-row items-center justify-between'>
               <Text className='text-[15px] font-medium text-foreground'>Primary color</Text>
-              <ColorPickerTrigger accessibilityLabel={`Primary color, ${color.toUpperCase()}`} />
+              {has('colors') ? (
+                <ColorPickerTrigger accessibilityLabel={`Primary color, ${color.toUpperCase()}`} />
+              ) : (
+                <Pressable
+                  onPress={() => openPro('colors')}
+                  accessibilityRole='button'
+                  accessibilityLabel='Custom color, part of Pro'
+                  hitSlop={8}
+                  className='flex-row items-center gap-1.5 active:opacity-70'
+                >
+                  <SymbolView name={{ ios: 'lock.fill', android: 'lock' }} size={12} tintColor={colors.muted} />
+                  <Text className='text-sm font-medium text-muted'>Custom</Text>
+                </Pressable>
+              )}
             </View>
             <ColorPickerPresets accessibilityLabel='Suggested colors' className='flex-row flex-wrap gap-3'>
               {PRESETS.map((preset) => (
@@ -216,7 +362,22 @@ export default function SettingsScreen() {
           </View>
         </Section>
 
-        <Section title='Data' footer={`${habits.length} ${habits.length === 1 ? 'habit' : 'habits'} saved on this device.`}>
+        {cloudSyncSupported() ? <CloudSection /> : null}
+
+        <Section title='Data' footer={`${countHabits(habits.length)} saved on this device. An export is a file with all of them, including numbers from ${HEALTH_SOURCE}.`}>
+          <Pressable
+            onPress={runExport}
+            disabled={moving || habits.length === 0}
+            accessibilityRole='button'
+            className={`active:opacity-70 ${habits.length === 0 ? 'opacity-40' : ''}`}
+          >
+            <Text className='text-[15px] font-semibold text-primary'>Export Data</Text>
+          </Pressable>
+          <View className='h-px bg-border' />
+          <Pressable onPress={runImport} disabled={moving} accessibilityRole='button' className='active:opacity-70'>
+            <Text className='text-[15px] font-semibold text-primary'>Import Data</Text>
+          </Pressable>
+          <View className='h-px bg-border' />
           <Pressable
             onPress={confirmDeleteAll}
             disabled={habits.length === 0}
@@ -226,6 +387,8 @@ export default function SettingsScreen() {
             <Text className='text-[15px] font-semibold text-destructive'>Delete All Habits</Text>
           </Pressable>
         </Section>
+
+        {__DEV__ ? <ProTestSection /> : null}
 
         <Section title='Help'>
           <Pressable onPress={() => setOnboarded(false)} accessibilityRole='button' className='active:opacity-70'>

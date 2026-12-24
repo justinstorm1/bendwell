@@ -1,4 +1,5 @@
 import { NativeTabs } from 'expo-router/native-tabs';
+import { Platform } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 
 // Every icon is a black shape with see-through details, drawn as a template so
@@ -19,9 +20,21 @@ const icons = {
 };
 
 export default function TabsLayout() {
-    const primaryColor = useCSSVariable("--color-primary") as string;
+    const [primaryColor, indicatorColor, rippleColor, surfaceColor] = useCSSVariable([
+        "--color-primary",
+        "--color-tab-indicator",
+        "--color-tab-ripple",
+        "--color-surface",
+    ]) as string[];
     return (
-        <NativeTabs minimizeBehavior='onScrollDown' tintColor={primaryColor}>
+        <NativeTabs
+            minimizeBehavior='onScrollDown'
+            tintColor={primaryColor}
+            // iOS keeps its glass bar; Android's own default is a lavender that isn't in the theme.
+            backgroundColor={Platform.OS === "android" ? surfaceColor : undefined}
+            indicatorColor={indicatorColor}
+            rippleColor={rippleColor}
+        >
             <NativeTabs.Trigger name='(home)'>
                 <NativeTabs.Trigger.Icon src={icons.today} renderingMode='template' />
                 <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>

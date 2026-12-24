@@ -11,6 +11,9 @@
       --color-border-strong: oklch(15% 0 0 / 0.16);
       --color-primary: #ee6045;
       --color-on-primary: #ffffff;
+      /* Android tab bar: the primary color, see-through. Keep in step with lib/theme.ts. */
+      --color-tab-indicator: #ee604529;
+      --color-tab-ripple: #ee60451f;
       --color-destructive: #dc2626;
       --color-success: #059669;
       --color-warning: #d97706;
@@ -27,6 +30,9 @@
       --color-border-strong: rgb(255 255 255 / 0.14);
       --color-primary: #ee6045;
       --color-on-primary: #ffffff;
+      /* Android tab bar: the primary color, see-through. Keep in step with lib/theme.ts. */
+      --color-tab-indicator: #ee60453d;
+      --color-tab-ripple: #ee604529;
       --color-destructive: #f87171;
       --color-success: #34d399;
       --color-warning: #fbbf24;
