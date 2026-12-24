@@ -1,7 +1,3 @@
-/**
- * The App Store listing. Until it's set, download buttons go to the download
- * section at the foot of the page.
- */
-export const APP_STORE_URL = ""
-
-export const downloadHref = APP_STORE_URL || "#download"
+/** Where the store badges go. */
+export const APP_STORE_URL = "https://apps.apple.com/us/app/bendwell/id6851323398"
+export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.stormxr.bendwell"

@@ -37,7 +37,8 @@
   --radius-inner: 10px;
   --radius-clip: 6px;
   --radius-pill: 999px;
-  --shadow-card: 0 1px 2px oklch(21% 0.024 40 / 0.06), 0 18px 36px -18px oklch(21% 0.024 40 / 0.26);
+  --shadow-card: 2px 4px 12px rgb(0 0 0 / 0.08);
+  --shadow-card-hover: 2px 4px 12px rgb(0 0 0 / 0.16);
   --shadow-lift: 0 2px 4px oklch(21% 0.024 40 / 0.07), 0 36px 72px -32px oklch(45% 0.1 40 / 0.34);
   --tracking-display: -0.024em;
 }
@@ -79,15 +80,10 @@
   --grid-bar: oklch(21% 0.024 40 / 0.15);
   --grid-row: oklch(21% 0.024 40 / 0.045);
   --rubber: oklch(66.5% 0.176 36); /* the app's coral, #ee6045 */
-  --rubber-hi: oklch(74% 0.14 44);
-  --rubber-lo: oklch(55% 0.17 33);
   --umber: oklch(30% 0.03 45);
-  --bezel: oklch(92.5% 0.014 68);
   --case: oklch(93.5% 0.012 70);
   --hi: oklch(99.6% 0.006 80 / 0.75);
   --shade-1: oklch(21% 0.024 40 / 0.08);
-  --shade-2: oklch(21% 0.024 40 / 0.16);
-  --shade-3: oklch(30% 0.06 40 / 0.28);
   --rule-hair: 1px;
   --display-weight: 600;
 }

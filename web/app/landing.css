@@ -4,7 +4,6 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: H, four screenshots risk reading as a gallery; each sits at a different size and crop, and the type-led rows and the serif 90 carry the sections between them */
 /* Hallmark · waive 47b · one iPhone frame per full screen, each a real Bendwell simulator capture with its Dynamic Island · the owner asked for the iPhone frame around every full screenshot of the app */
 /* Hallmark · dismissed F8 · the owner asked for scroll animations that follow the scroll; each structural kind gets one view() keyframe, prose never moves */
-/* Hallmark · dismissed 41 · --color-accent-ink is declared in tokens.css and carries the arrow on the coral cap */
 /* Hallmark · dismissed F16 · ::selection, caret and scrollbar-color are themed in base.css from the palette */
 
 :root {
@@ -104,16 +103,17 @@ body::after {
 .phone--close { height: min(68svh, 620px); }
 .screen--crop { aspect-ratio: 4 / 5; border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 
-/* The primary: a coral cap in a recessed bezel at the left of a sheet pill. */
-.get { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 52px; padding: var(--space-2xs) var(--space-lg) var(--space-2xs) var(--space-2xs); border-radius: var(--radius-pill); background: var(--color-sheet); box-shadow: 0 0 0 1px var(--shade-1), 0 8px 18px -10px var(--shade-2), inset 0 1px 0 var(--hi); color: var(--color-ink); text-decoration: none; white-space: nowrap; transition: background-color var(--dur-short) var(--ease-out); }
-.get__bezel { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: radial-gradient(circle at 50% 30%, var(--bezel), var(--color-paper-3)); box-shadow: inset 0 2px 3px var(--shade-2), 0 1px 0 var(--hi); }
-.get__cap { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(120% 110% at 50% 18%, var(--rubber-hi), var(--rubber) 48%, var(--rubber-lo)); box-shadow: inset 0 1px 0.5px var(--hi), 0 5px 9px -3px var(--shade-3); color: var(--color-accent-ink); transition: transform var(--dur-micro) var(--ease-out); }
-.get__label { display: grid; gap: var(--space-3xs); line-height: 1.15; }
-.get__label > span { font-weight: 500; font-size: var(--text-md); }
-.get__label > small { font-size: var(--text-sm); color: var(--color-muted); }
-.get:hover { background: var(--color-paper); }
-.get:active .get__cap { transform: translateY(1px); }
-.get:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+/* Cards deepen their shadow under the pointer. */
+.roll, .screen--crop { transition: box-shadow var(--dur-short) var(--ease-out); }
+@media (hover: hover) {
+  .roll:hover, .screen--crop:hover { box-shadow: var(--shadow-card-hover); }
+}
+
+/* The store badges, in their makers' own artwork. */
+.badges { display: flex; flex-wrap: wrap; gap: var(--space-md); }
+.badge { display: block; border-radius: var(--radius-inner); }
+.badge img { width: auto; height: 52px; }
+.badge:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 
 .text-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-accent); font-weight: 500; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 0.2em; transition: text-decoration-color var(--dur-short) var(--ease-out); }
 .text-link:hover { text-decoration-color: currentColor; }
@@ -208,6 +208,15 @@ body::after {
 .close__text { display: grid; justify-items: start; gap: var(--space-lg); }
 .close__text .lead { color: var(--color-ink-2); max-width: 36ch; margin-bottom: var(--space-xs); }
 
+/* Page not found: the serif figure over the way home. */
+.lost { padding-block: var(--space-xl); }
+.lost__body { display: grid; align-content: space-between; gap: var(--space-2xl); min-height: calc(100svh - var(--mast-h) - 2 * var(--space-xl)); }
+.lost__figure { font: 400 var(--text-figure) / 0.8 var(--font-outlier); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.lost__text { display: grid; justify-items: start; gap: var(--space-md); }
+.lost__home { display: inline-flex; align-items: center; min-height: 52px; margin-top: var(--space-md); padding-inline: var(--space-lg); border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper); font-weight: 500; text-decoration: none; transition: background-color var(--dur-short) var(--ease-out); }
+.lost__home:hover { background: var(--color-ink-2); }
+.lost__home:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+
 /* Footer, a letter close. */
 .foot { border-top: var(--rule-hair) solid var(--color-rule); padding-block: var(--space-3xl) var(--space-2xl); }
 .foot__grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap-columns); row-gap: var(--space-xl); align-items: end; }
@@ -238,6 +247,8 @@ body::after {
   .mast__icon { width: 30px; height: 30px; }
   .works__row { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-2xs); }
   .roll { padding: var(--space-lg) var(--space-md); }
+  .lost { padding-block: var(--space-md); }
+  .lost__body { min-height: calc(100svh - var(--mast-h) - 2 * var(--space-md)); }
 }
 
 /* Motion that follows the scroll: the scrollbar drives it one to one, so it is
@@ -262,5 +273,5 @@ body::after {
 
 @media (prefers-reduced-motion: reduce) {
   .phone, .roll, .screen--crop, .quit__figure > span, .works__row::before { animation: none; }
-  .phone__screen > img, .get, .get__cap, .day, .day__dot, .text-link, .mast__link, .foot__links a { transition: none; }
+  .phone__screen > img, .day, .day__dot, .text-link, .mast__link, .foot__links a { transition: none; }
 }

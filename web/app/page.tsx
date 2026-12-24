@@ -1,32 +1,31 @@
 import Image from "next/image"
-import Link from "next/link"
 
-import { DownloadButton } from "@/components/landing/download-button"
 import { FeatureSwitcher } from "@/components/landing/feature-switcher"
+import { Masthead } from "@/components/landing/masthead"
 import { Phone } from "@/components/landing/phone"
+import { StoreBadges } from "@/components/landing/store-badges"
 import { StreakLanes } from "@/components/landing/streak-lanes"
-import { downloadHref } from "@/lib/site"
 
 const WORKS_WITH = [
   {
     title: "Home Screen widgets",
-    line: "Tap a habit on your Home Screen to log it.",
+    line: "See today’s habits on your Home Screen. On iPhone, tap one to log it.",
   },
   {
-    title: "Siri and Shortcuts",
+    title: "Siri and Shortcuts on iPhone",
     line: "Say “Log a habit in Bendwell,” or ask what’s left today.",
   },
   {
-    title: "Apple Health",
+    title: "Apple Health and Health Connect",
     line: "Steps, workouts, mindful minutes, sleep and water fill themselves in.",
   },
   {
     title: "Tags and cues",
-    line: "Tap an NFC tag to log, or get a nudge when you arrive home.",
+    line: "Tap an NFC tag to log, or on iPhone, get a nudge when you arrive home.",
   },
   {
     title: "Stays on your phone",
-    line: "No account. Your habits and weekly letters live on your iPhone.",
+    line: "No account. Your habits and weekly letters live on your phone.",
   },
 ]
 
@@ -37,20 +36,7 @@ export default function Page() {
         Skip to content
       </a>
 
-      <header className="mast">
-        <div className="container mast__row">
-          <a className="mast__link" href="#bend">
-            How streaks bend
-          </a>
-          <Link className="mast__mark" href="/" aria-label="Bendwell, home">
-            <Image src="/icon.png" alt="" width={36} height={36} className="mast__icon" priority />
-            <span>Bendwell</span>
-          </Link>
-          <a className="mast__link mast__link--end" href={downloadHref}>
-            Download
-          </a>
-        </div>
-      </header>
+      <Masthead />
 
       <main id="main">
         <section className="hero" aria-labelledby="hero-title">
@@ -59,7 +45,7 @@ export default function Page() {
               <h1 id="hero-title">Bend, don’t break.</h1>
               <p className="lead">Build habits and quit others. One off day won’t reset your streak.</p>
               <div className="hero__actions">
-                <DownloadButton />
+                <StoreBadges />
                 <a className="text-link" href="#bend">
                   See how streaks bend
                 </a>
@@ -154,7 +140,7 @@ export default function Page() {
             <div className="close__text">
               <h2 id="close-title">Your year starts with one habit</h2>
               <p className="lead">Each week becomes a ring. By December, you have a poster worth sharing.</p>
-              <DownloadButton />
+              <StoreBadges />
             </div>
             <div className="stage close__stage">
               <Phone slot="year" alt="The year poster, one ring per week" className="phone--close">
@@ -180,7 +166,7 @@ export default function Page() {
           </p>
           <nav className="foot__links" aria-label="Footer">
             <a href="#bend">How streaks bend</a>
-            <a href={downloadHref}>Download</a>
+            <a href="#download">Download</a>
           </nav>
         </div>
       </footer>

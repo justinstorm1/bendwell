@@ -12,7 +12,8 @@
       "icon": "./assets/app.icon",
       "useCocoaPods": true,
       "bundleIdentifier": "com.stormxr.bendwell",
-      "appleTeamId": "5F6867XG3V"
+      "appleTeamId": "5F6867XG3V",
+      "buildNumber": "2"
     },
     "android": {
       "adaptiveIcon": {
@@ -117,7 +118,7 @@
         "@kingstinct/react-native-healthkit",
         {
           "NSHealthShareUsageDescription": "Bendwell reads steps, exercise, workouts, mindful minutes, sleep and water to log the habits you link to them.",
-          "NSHealthUpdateUsageDescription": false,
+          "NSHealthUpdateUsageDescription": "Bendwell only reads from Health to log the habits you link to it. It never writes or changes your health data.",
           "background": false
         }
       ],
