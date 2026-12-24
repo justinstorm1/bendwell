@@ -42,7 +42,8 @@ export type TodayActivityProps = {
 
 export type UrgeActivityProps = {
   habit: string;
-  /** When the breathing timer ends, in ms since 1970. */
+  /** When the breathing timer starts and ends, in ms since 1970. */
+  startedAt: number;
   endsAt: number;
   tint: string;
 };

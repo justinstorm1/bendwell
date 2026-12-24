@@ -219,7 +219,7 @@ async function updateTodayActivity(widgets: WidgetModules, habits: Habit[], day:
     return;
   }
   const props = todayActivityProps(habits, day);
-  // Past midnight the numbers belong to yesterday, so the system dims them.
+  // Past midnight the numbers belong to yesterday, and the layout says so.
   const staleDate = addDays(fromKey(day), 1);
   if (running.length > 0) {
     await Promise.all(running.map((activity) => activity.update(props, { staleDate })));
@@ -261,6 +261,7 @@ async function refreshWidgetKit(widgets: WidgetModules) {
     widgets.TodayWidget.updateSnapshot(now);
     widgets.LandscapeWidget.updateSnapshot(landscapeProps(habits, day));
   }
+  await endLeftoverUrges(widgets);
   await updateTodayActivity(widgets, getHabits(), day);
 }
 
@@ -294,20 +295,35 @@ export function liveActivitiesAvailable() {
   return Platform.OS === "ios" && !!widgets?.TodayActivity;
 }
 
+/** The craving timer on screen now, if any. */
+let currentUrge: string | null = null;
+
+/** Ends craving timers left behind when the app was closed during one. */
+async function endLeftoverUrges(widgets: WidgetModules) {
+  const left = widgets.UrgeActivity?.getInstances().filter((activity) => activity.getId() !== currentUrge) ?? [];
+  await Promise.all(left.map((activity) => activity.end("immediate")));
+}
+
 /**
  * Shows the craving timer on the Lock Screen and in the Dynamic Island.
  * Returns a function that ends it.
  */
 export function startUrgeActivity(habit: string, seconds: number) {
   const widgets = load();
-  const endsAt = Date.now() + seconds * 1000;
+  const startedAt = Date.now();
+  const endsAt = startedAt + seconds * 1000;
   if (!widgets?.UrgeActivity || !widgets.areActivitiesEnabled()) return () => {};
   try {
     const activity = widgets.UrgeActivity.start(
-      { habit, endsAt, tint: getSettings().primaryColor },
-      { url: "bendwell://", staleDate: new Date(endsAt) },
+      { habit, startedAt, endsAt, tint: getSettings().primaryColor },
+      // The island shows one activity per app: this one, over today's progress.
+      { url: "bendwell://", staleDate: new Date(endsAt), relevanceScore: 100 },
     );
+    const id = activity.getId();
+    currentUrge = id;
+    endLeftoverUrges(widgets).catch(() => undefined);
     return () => {
+      if (currentUrge === id) currentUrge = null;
       activity.end("immediate").catch(() => undefined);
     };
   } catch {
